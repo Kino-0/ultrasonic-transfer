@@ -16,7 +16,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const crypto = require('crypto');
-const URL = process.env.E2E_URL || 'http://localhost:8765/ultrasonic-text.html';
+const URL = process.env.E2E_URL || 'http://localhost:8765/ultrasonic-transfer.html';
 const scenario = process.argv[2] || 'digital';
 // 音の経路: digital(デジタルループバック)か acoustic(擬似音響経路)。long / long-acoustic は長文を送る
 const channel = scenario === 'long' ? 'digital' : scenario === 'long-acoustic' ? 'acoustic' : scenario;

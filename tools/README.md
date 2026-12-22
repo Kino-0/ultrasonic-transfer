@@ -5,12 +5,12 @@
 | `sim.js` | モデム本体を Node 上で動かし、通信路(雑音・残響・時計のずれ・手の揺れ)を模擬して成功率を測る。双方向は2台の端末を同じ時計で動かす | Node.js 18 以上 |
 | `e2e.js` | ヘッドレス Chromium でページを実際に開き、送信から受信までを画面操作で確かめる | Node.js 18 以上、Playwright、Chromium |
 
-どちらもリポジトリ直下の `ultrasonic-text.html` を対象にします。
+どちらもリポジトリ直下の `ultrasonic-transfer.html` を対象にします。
 設計の経緯やテスト結果の読み方は [`docs/DESIGN.md`](../docs/DESIGN.md) を参照してください。
 
 ## sim.js(通信路シミュレーション)
 
-`ultrasonic-text.html` の `<script id="modem-core">` を取り出して Node で実行します。
+`ultrasonic-transfer.html` の `<script id="modem-core">` を取り出して Node で実行します。
 モデム部分は DOM や Web Audio に依存していないので、ブラウザなしで同じコードを試せます。
 
 ```sh
@@ -134,8 +134,8 @@ node tools/e2e.js compress                    # 圧縮(デジタルループバ�
 node tools/e2e.js duplex                      # 双方向: ページ内の仮想の相手局と、再送・送達確認・返信・中止を確かめる
 node tools/e2e.js duplex 0.05 0.005           # 同、両方向に擬似音響経路を通す(帯域内 SNR 約15dB)
 node tools/e2e.js digital out.png             # 最後の引数が *.png なら、終了時の画面を保存
-E2E_URL=http://localhost:8000/ultrasonic-text.html node tools/e2e.js digital
-E2E_URL=file://$PWD/ultrasonic-text.html node tools/e2e.js digital     # HTTP サーバなしで、ファイルを直接開いて試す
+E2E_URL=http://localhost:8000/ultrasonic-transfer.html node tools/e2e.js digital
+E2E_URL=file://$PWD/ultrasonic-transfer.html node tools/e2e.js digital     # HTTP サーバなしで、ファイルを直接開いて試す
 ```
 
 | シナリオ | 内容 | 合格条件 |

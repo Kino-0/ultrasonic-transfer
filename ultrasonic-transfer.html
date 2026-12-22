@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>超音波テキスト通信 — 18〜20kHz OFDM 高速版</title>
+<title>超音波通信 — 18〜20kHz OFDM 高速版</title>
 <style>
   /* ===== 配色・基本スタイル ===== */
   :root {
@@ -157,14 +157,14 @@
 <body>
 
 <header>
-  <h1>超音波テキスト通信 <span style="font-size:14px;color:var(--accent)">高速版 OFDM</span></h1>
+  <h1>超音波通信 <span style="font-size:14px;color:var(--accent)">高速版 OFDM</span></h1>
   <p class="sub">18.05〜19.92kHz帯 OFDM(160 / 80サブキャリア)・DBPSK/DQPSK・畳み込み符号 / 750〜2250 bps / UTF-8(日本語対応)・ファイルの送受信・自動圧縮 / 長さ無制限(パケット分割・CRC-32)/ 半二重の双方向(欠けたパケットの再送・SNR による自動モード選択)</p>
 </header>
 
 <!-- HTTPS / localhost 前提の注意(JSで安全なコンテキストかどうかを判定して色を変える) -->
 <div id="secureNotice" class="notice">
   <b>注意:</b>マイクを使うため、このページは <b>HTTPS</b> または <b>http://localhost</b> で開いてください
-  (例: <code>python3 -m http.server 8000</code> → <code>http://localhost:8000/ultrasonic-text.html</code>)。
+  (例: <code>python3 -m http.server 8000</code> → <code>http://localhost:8000/ultrasonic-transfer.html</code>)。
   <span id="secureState"></span>
 </div>
 

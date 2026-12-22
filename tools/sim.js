@@ -1,11 +1,11 @@
 // モデム本体を HTML から取り出して Node 上で通信路シミュレーションを行う
 //   node tools/sim.js [all|clean|awgn|room|motion|clock|false|packet|long]
-//   対象の HTML は既定でリポジトリ直下の ultrasonic-text.html(環境変数 HTML で変更可)
+//   対象の HTML は既定でリポジトリ直下の ultrasonic-transfer.html(環境変数 HTML で変更可)
 // 乱数は固定シードの線形合同法なので、同じ HTML なら毎回同じ結果になる。
 // 送信はアプリと同じくパケット形式(バージョン1)。成否はメッセージ単位(全パケットがそろい CRC-32 が一致)で数える。
 const fs = require('fs');
 const path = require('path');
-const HTML = process.env.HTML || path.join(__dirname, '..', 'ultrasonic-text.html');
+const HTML = process.env.HTML || path.join(__dirname, '..', 'ultrasonic-transfer.html');
 const html = fs.readFileSync(HTML, 'utf8');
 const src = html.match(/<script id="modem-core">([\s\S]*?)<\/script>/)[1];
 const Modem = new Function(src + '\nreturn Modem;')();

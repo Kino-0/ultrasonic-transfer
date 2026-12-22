@@ -1,7 +1,7 @@
-# 超音波テキスト通信(ultrasonic-text)
+# 超音波通信(ultrasonic-transfer)
 
 18〜20kHz 帯の音で文字(UTF-8・日本語対応)とファイルを送受信する、Chrome 向けの Web アプリです。
-`ultrasonic-text.html` 1ファイルだけで動きます(HTML / CSS / JavaScript のみ、外部ライブラリなし)。
+`ultrasonic-transfer.html` 1ファイルだけで動きます(HTML / CSS / JavaScript のみ、外部ライブラリなし)。
 1つのページで送信と受信の両方ができます。
 
 - 変調: OFDM(18.05〜19.92kHz)+ 差動位相変調(DBPSK / DQPSK)+ 畳み込み符号(軟判定ビタビ復号)
@@ -20,7 +20,7 @@
 
 ```sh
 python3 -m http.server 8000
-# Chrome で http://localhost:8000/ultrasonic-text.html を開く
+# Chrome で http://localhost:8000/ultrasonic-transfer.html を開く
 ```
 
 1. 2台ともページを開き、受信側で「受信開始」を押してマイクの使用を許可します。

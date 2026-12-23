@@ -12,8 +12,8 @@
 `ultrasonic-transfer.html` の `<script id="modem-core">` を取り出して実行します。
 
 ```sh
-node tools/sim.js              # 全項目(約 10 分)
-node tools/sim.js awgn         # 1項目だけ
+node tools/sim.js                                # 全項目(約 10 分)
+node tools/sim.js awgn                           # 1項目だけ
 HTML=path/to/other.html node tools/sim.js awgn   # 別の HTML を試す
 ```
 
@@ -104,7 +104,7 @@ console.log(r.res[0]);
 
 ```sh
 npm install playwright && npx playwright install chromium   # 初回だけ
-python3 -m http.server 8765 &                                # リポジトリ直下で起動する
+python3 -m http.server 8765 &                               # リポジトリ直下で起動する
 node tools/e2e.js digital
 ```
 

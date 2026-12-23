@@ -349,7 +349,7 @@ async function fileTest(page, pick, lastLog, errors) {
     await page.waitForFunction(() => !S.rxMsg && receiver.state === 'search', null, { timeout: 8000, polling: 50 }).catch(() => {});
   };
   const CASES = [
-    { name: '測定データ 2026-12.bin', size: 1500, prof: 0, mode: 2 },                     // 7 パケット
+    { name: '測定データ 2026-12.bin', size: 1500, prof: 0, mode: 2 },                       // 7 パケット
     { name: 'empty.txt', size: 0, prof: 1, mode: 1, ctrlEnter: true },                      // 0 バイト
     { name: '請求書\u202efdp.exe', size: 300, prof: 0, mode: 0, expect: '請求書_fdp.exe' }, // 拡張子の偽装
   ];

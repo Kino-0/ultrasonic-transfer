@@ -21,10 +21,7 @@
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
   /* 注意 */
-  .notice { margin: 10px 24px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-size: 13px; }
-  .notice.ok  { border-color: #245c45; background: #0f2a20; }
-  .notice.bad { border-color: #7a2c2c; background: #2a1212; }
-  .notice b { color: #fff; }
+  .notice { margin: 10px 24px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid #7a2c2c; background: #2a1212; font-size: 13px; }
 
   /* 左: 操作 / 右: モニターとログ */
   main { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 16px; padding: 16px 24px 24px; align-items: start; }
@@ -158,10 +155,7 @@
   <h1>超音波通信</h1>
 </header>
 
-<div id="secureNotice" class="notice">
-  <b>注意:</b>マイクを使うため、<b>HTTPS</b> または <b>http://localhost</b> で開いてください。
-  <span id="secureState"></span>
-</div>
+<div id="micNotice" class="notice" hidden>このアドレスではマイクを使えません。HTTPS か localhost で開くか、ファイルを直接開いてください。</div>
 
 <main>
   <!-- 左カラム -->
@@ -265,7 +259,6 @@
       <ol>
         <li>受信側で「受信開始」を押し、マイクの使用を許可する。</li>
         <li>送信側でテキストを入力するかファイルを選び、「送信」を押す。</li>
-        <li>双方向では、相手に届くと送信側のログに「送達確認」が出る。</li>
       </ol>
       <p>届かないときは、音量を上げる、距離を縮める、変調モードを「堅牢」にする、同期しきい値を下げる。</p>
       <p>片方向は、1台での動作確認や、複数台への同時送信に使う。</p>
@@ -1023,11 +1016,11 @@ const Modem = (() => {
       const zr = new Float64Array(NSC), zi = new Float64Array(NSC);
       let ar = 0, ai = 0;
       for (let j = 0; j < NSC; j++) {
-        const a = yr[j] * f.ypr[j] + yi[j] * f.ypi[j], b = yi[j] * f.ypr[j] - yr[j] * f.ypi[j];  // Y·conj(Yprev)
-        const r = a * c0 + b * s0, i = b * c0 - a * s0;                                            // 予測回転を除去
+        const a = yr[j] * f.ypr[j] + yi[j] * f.ypi[j], b = yi[j] * f.ypr[j] - yr[j] * f.ypi[j];     // Y·conj(Yprev)
+        const r = a * c0 + b * s0, i = b * c0 - a * s0;                                             // 予測回転を除去
         zr[j] = r; zi[j] = i;
         const mag = Math.hypot(r, i) + 1e-30, ur = r / mag, ui = i / mag;
-        let pr = ur * ur - ui * ui, pim = 2 * ur * ui;                                             // 2乗
+        let pr = ur * ur - ui * ui, pim = 2 * ur * ui;                                              // 2乗
         if (bits === 2) { const t = pr * pr - pim * pim; pim = 2 * pr * pim; pr = t; }              // 4乗
         const w = mag / f.sig2[j];
         ar += pr * w; ai += pim * w;
@@ -1583,7 +1576,7 @@ const els = {
   spec: $('spec'), wf: $('wf'), wfLabels: $('wfLabels'),
   lvlBar: $('lvlBar'), lvlVal: $('lvlVal'), rhoBar: $('rhoBar'), rhoVal: $('rhoVal'), rhoThr: $('rhoThr'),
   constel: $('constel'), scsnr: $('scsnr'), stats: $('stats'),
-  log: $('log'), clearLog: $('clearLog'), secure: $('secureNotice'), secureState: $('secureState'),
+  log: $('log'), clearLog: $('clearLog'), micNotice: $('micNotice'),
 };
 
 /* ---------- 設定値 ---------- */
@@ -1849,7 +1842,7 @@ async function startListening() {
     let stream = null;
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('HTTPS または localhost で開いてください');
+        throw new Error(els.micNotice.textContent);
       }
       // 高域が削られないよう、ブラウザの音声処理をすべて無効化する
       stream = await navigator.mediaDevices.getUserMedia({
@@ -2467,14 +2460,8 @@ els.clearLog.addEventListener('click', () => { [...els.log.children].forEach(dro
 [els.vol, els.thr, els.selfRx, els.digiLoop, els.links, els.profs, els.modes].forEach(el => el.addEventListener('input', syncSettings));
 window.addEventListener('resize', drawQuality);
 
-// マイクを使えるかを表示
-if (window.isSecureContext && navigator.mediaDevices) {
-  els.secure.classList.add('ok');
-  els.secureState.textContent = '→ マイクを使えます。';
-} else {
-  els.secure.classList.add('bad');
-  els.secureState.textContent = '→ マイクを使えません。';
-}
+// localhost 以外の HTTP などで開くと、マイクを使えない
+els.micNotice.hidden = window.isSecureContext && !!navigator.mediaDevices;
 // ウォーターフォールの周波数ラベル
 [18000, 18500, 19000, 19500, 20000].forEach(f => {
   const s = document.createElement('span');

@@ -1613,13 +1613,7 @@ const els = {
 
 /* ---------- 設定値 ---------- */
 // mode: 'auto' か 0〜2。片方向の 'auto' は標準として扱う
-const cfg = { duplex: true, prof: 0, mode: 'auto', volume: 0.5, thr: 0.45, detail: false, selfRx: true, digiLoop: false };
-const SAVE_KEY = 'ultrasonic-transfer';
-try { Object.assign(cfg, JSON.parse(localStorage.getItem(SAVE_KEY))); } catch (e) { /* 保存できない環境では既定値を使う */ }
-function saveCfg() {
-  const { selfRx, digiLoop, ...keep } = cfg;       // 動作確認用の設定は覚えない
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(keep)); } catch (e) { /* 保存できない環境 */ }
-}
+const cfg = { duplex: true, prof: 0, mode: 'auto', volume: 0.5, thr: 0.45, selfRx: true, digiLoop: false };
 const oneWayMode = () => (cfg.mode === 'auto' ? 1 : cfg.mode);
 
 /* ---------- オーディオ状態 ---------- */
@@ -2530,8 +2524,6 @@ Modem.PROFILES.forEach((P, i) => {                  // シンボル長選択ボ�
     `<span class="seg"><b>${m.name}</b><span>${m.sub}</span></span>`;
   els.modes.append(lb);
 });
-els.links.querySelector(`[value="${+cfg.duplex}"]`).checked = true;
-els.vol.value = cfg.volume * 100; els.thr.value = cfg.thr; els.logDetail.checked = cfg.detail;
 function syncSettings() {
   cfg.duplex = document.querySelector('input[name=link]:checked').value === '1';
   cfg.prof = +document.querySelector('input[name=prof]:checked').value;
@@ -2539,21 +2531,19 @@ function syncSettings() {
   cfg.mode = mv === 'auto' ? 'auto' : +mv;
   cfg.volume = els.vol.value / 100;
   cfg.thr = +els.thr.value;
-  cfg.detail = els.logDetail.checked;
   cfg.selfRx = els.selfRx.checked;
   cfg.digiLoop = els.digiLoop.checked;
   receiver.threshold = cfg.thr;
   link.respond = cfg.duplex;                       // 片方向では応答しない
   if (!cfg.duplex && S.dtx) abortSend();
   els.selfRxRow.hidden = els.digiLoopRow.hidden = cfg.duplex;      // 片方向だけの設定
-  els.logCard.classList.toggle('detail', cfg.detail);
+  els.logCard.classList.toggle('detail', els.logDetail.checked);
   els.cfgNow.textContent = `${cfg.duplex ? '双方向' : '片方向'}・${Modem.PROFILES[cfg.prof].name}・${cfg.mode === 'auto' ? '自動' : Modem.MODES[cfg.mode].name}`;
   els.volVal.textContent = `${els.vol.value} %`;
   els.thrVal.textContent = cfg.thr.toFixed(2);
   if (S.txOut) S.txOut.gain.setTargetAtTime(cfg.volume, S.ctx.currentTime, 0.02);
   applyDigitalLoop();
   updateSendUi();
-  saveCfg();
 }
 els.sendBtn.addEventListener('click', sendMessage);
 els.txText.addEventListener('input', () => { if (!S.sending && !S.dtx) showTxResult(''); updateSendUi(); });

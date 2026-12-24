@@ -538,7 +538,7 @@ async function uiTest(page, pick) {
     const notice = await text('#micNotice'), tx = await text('#txState');
     result(/許可/.test(notice) && /送信できません/.test(tx) && await inView('#micNotice') && await inView('#txState'), 'マイクの拒否を知らせる', `「${notice}」「${tx}」`);
   }
-  // 5) 保存していないファイルを残す。設定は再読み込みの後も残る
+  // 5) 保存していないファイルを残す
   {
     const asked = [];
     const onDialog = d => { asked.push(d.type()); d.type() === 'confirm' ? d.dismiss() : d.accept(); };
@@ -550,19 +550,15 @@ async function uiTest(page, pick) {
     });
     await page.click('#clearLog');                  // 確認を断る
     const kept = await page.locator('#log a.dl').count();
-    await pick('prof', 1);
-    await page.evaluate(() => { els.vol.value = 80; syncSettings(); });
     await page.reload();
     page.off('dialog', onDialog);
-    const c = await page.evaluate(() => ({ prof: cfg.prof, mode: cfg.mode, volume: cfg.volume, vol: els.vol.value, now: els.cfgNow.textContent }));
     result(rows === 200 && kept === 1 && asked.join() === 'confirm,beforeunload', '受信ファイルを残す', `${rows} 行、確認 ${asked.join('・')}`);
-    result(c.prof === 1 && c.mode === 2 && c.volume === 0.8 && c.vol === '80', '設定を覚えておく', `${c.now}・音量 ${c.vol}`);
   }
   // 6) キーボードとドロップ
   {
     await page.click('#cfgCard summary');
     await page.focus('input[name=mode]:checked');
-    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowRight');       // 自動 → 堅牢
     const mode = await page.evaluate(() => cfg.mode);
     await page.evaluate(() => {
       const dataTransfer = new DataTransfer();
@@ -575,7 +571,7 @@ async function uiTest(page, pick) {
     await until(() => S.dtx);
     const sending = await page.evaluate(() => !!S.dtx);
     if (sending) await page.click('#sendBtn');
-    result(mode === 1 && name === '落とした.txt' && sending, 'キーボードとドロップで操作する', `モード ${mode}、${name}、Ctrl+Enter で送信 ${sending}`);
+    result(mode === 0 && name === '落とした.txt' && sending, 'キーボードとドロップで操作する', `モード ${mode}、${name}、Ctrl+Enter で送信 ${sending}`);
   }
   console.log(`ui: ${ok}/${n}`);
 }

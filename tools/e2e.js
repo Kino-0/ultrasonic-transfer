@@ -1,5 +1,5 @@
 // ヘッドレス Chromium でページを操作し、送受信を確かめる。使い方は tools/README.md
-//   node tools/e2e.js <digital|acoustic|long|long-acoustic|guard|abort|file|compress|duplex> [減衰] [雑音] [画面.png]
+//   node tools/e2e.js <digital|acoustic|long|long-acoustic|guard|abort|file|compress|duplex|ui> [減衰] [雑音] [画面.png]
 const { chromium } = require('playwright');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -56,6 +56,10 @@ const TEXTS = scenario.startsWith('long')
   }
   if (scenario === 'compress') {
     await compressTest(page, pick, lastLog);
+    return finish(browser, page, errors);
+  }
+  if (scenario === 'ui') {
+    await uiTest(page, pick);
     return finish(browser, page, errors);
   }
   await pick('link', 0);                          // 以下は片方向で試す
@@ -260,7 +264,8 @@ async function duplexTest(page, pick, { atten, noise }) {
     const got = st.msgs.length === 1 && st.msgs[0].ok && st.msgs[0].text === LONG && st.msgs[0].packed > 0;
     const re = st.A.filter(e => e.type === 'turn').map(e => e.poll ? 'P' : e.data.map(s => s + 1).join('.')).join(' | ');
     const nack = L.some(l => l.msg.startsWith('再送要求を受信'));
-    result(!!ack && got && (acoustic || nack), `A→B 長文・${prof ? '短' : '長'}シンボル・自動`, `${sec.toFixed(1)}秒 / 送った番: ${re} / ` +
+    const shown = /^届きました/.test(await page.textContent('#txState'));
+    result(!!ack && got && shown && (acoustic || nack), `A→B 長文・${prof ? '短' : '長'}シンボル・自動`, `${sec.toFixed(1)}秒 / 送った番: ${re} / ` +
       `${ack ? ack.meta : fail ? 'FAIL: ' + fail.meta : '結果なし'}`);
   }
   // 2) B → A: 返信
@@ -472,4 +477,105 @@ async function compressTest(page, pick, lastLog) {
     result(c.cls.includes('err') && /圧縮データが不正/.test(c.msg), '壊れた圧縮データをエラー', c.msg);
   }
   console.log(`compress: ${ok}/${n}`);
+}
+
+/* ==========================================================================
+ *  画面の動き: 結果と状態が正しく見えるか(スマホの大きさ)
+ * ========================================================================== */
+async function uiTest(page, pick) {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.reload();                              // 狭い画面では、設定などをたたんで始まる
+  let ok = 0, n = 0;
+  const result = (pass, name, info) => { n++; if (pass) ok++; console.log(pass ? 'PASS' : 'FAIL', name, info); };
+  const text = sel => page.textContent(sel);
+  const until = (fn, timeout = 10000) => page.waitForFunction(fn, null, { timeout, polling: 50 }).catch(() => {});
+  /** スクロールせずに、全体が見えるか */
+  const inView = sel => page.evaluate(sel => {
+    const r = document.querySelector(sel).getBoundingClientRect();
+    return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+  }, sel);
+  const setLoop = on => page.evaluate(on => { els.digiLoop.checked = on; syncSettings(); }, on);
+
+  // 1) 受信した文と送信の結果
+  {
+    const t = '会議室は3階です。資料は https://example.com/report にあります。';
+    await pick('link', 0); await pick('mode', 2); await setLoop(true);
+    await page.click('#rxBtn');
+    await until(() => S.listening);
+    await page.evaluate(() => { if (S.micSrc) S.micSrc.disconnect(); });
+    await page.fill('#txText', t);
+    await clickSend(page);
+    await until(() => !S.sending && document.querySelector('#log li.rx'));
+    const rx = await text('#log li.rx .msg'), tx = await text('#txState');
+    result(rx === t && tx === '送信しました' && await inView('#log li.rx .msg') && await inView('#txState'), '結果が画面に入る', `「${tx}」、受信「${rx}」`);
+  }
+  // 2) 相手がいない
+  {
+    await setLoop(false); await pick('link', 1);
+    await page.click('#sendBtn');
+    const t0 = Date.now();
+    await until(() => /応答がありません/.test(els.txState.textContent));
+    const sec = (Date.now() - t0) / 1000, a = await text('#txState');
+    await page.click('#sendBtn');                  // 送信中止
+    const b = await text('#txState');
+    result(/応答がありません/.test(a) && b === '送信を中止しました', '応答がないことを知らせる', `${sec.toFixed(1)}秒で「${a}」→「${b}」`);
+  }
+  // 3) 音声の停止と、マイクの切断
+  {
+    await page.evaluate(() => S.ctx.suspend()); await until(() => els.rxStatus.textContent !== '待ち受け中');
+    const a = await text('#rxStatus');
+    await page.evaluate(() => S.ctx.resume()); await until(() => els.rxStatus.textContent === '待ち受け中');
+    const b = await text('#rxStatus');
+    await page.evaluate(() => S.mic.getAudioTracks()[0].dispatchEvent(new Event('ended')));
+    const c = await text('#rxStatus'), notice = await text('#micNotice');
+    result(a === '音声が止まっています' && b === '待ち受け中' && c === '停止中' && /切断/.test(notice), '受信の状態が実際と合う', `${a} → ${b} → ${c}「${notice}」`);
+  }
+  // 4) マイクの拒否
+  {
+    await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('拒否', 'NotAllowedError'); }; });
+    await page.click('#sendBtn');
+    await until(() => /送信できません/.test(els.txState.textContent));
+    const notice = await text('#micNotice'), tx = await text('#txState');
+    result(/許可/.test(notice) && /送信できません/.test(tx) && await inView('#micNotice') && await inView('#txState'), 'マイクの拒否を知らせる', `「${notice}」「${tx}」`);
+  }
+  // 5) 保存していないファイルを残す。設定は再読み込みの後も残る
+  {
+    const asked = [];
+    const onDialog = d => { asked.push(d.type()); d.type() === 'confirm' ? d.dismiss() : d.accept(); };
+    page.on('dialog', onDialog);
+    const rows = await page.evaluate(() => {
+      receiveFile({ name: '受信.bin', data: new Uint8Array(10) }, '');
+      for (let i = 0; i < 300; i++) log('info', '試験');
+      return els.log.children.length;
+    });
+    await page.click('#clearLog');                  // 確認を断る
+    const kept = await page.locator('#log a.dl').count();
+    await pick('prof', 1);
+    await page.evaluate(() => { els.vol.value = 80; syncSettings(); });
+    await page.reload();
+    page.off('dialog', onDialog);
+    const c = await page.evaluate(() => ({ prof: cfg.prof, mode: cfg.mode, volume: cfg.volume, vol: els.vol.value, now: els.cfgNow.textContent }));
+    result(rows === 200 && kept === 1 && asked.join() === 'confirm,beforeunload', '受信ファイルを残す', `${rows} 行、確認 ${asked.join('・')}`);
+    result(c.prof === 1 && c.mode === 2 && c.volume === 0.8 && c.vol === '80', '設定を覚えておく', `${c.now}・音量 ${c.vol}`);
+  }
+  // 6) キーボードとドロップ
+  {
+    await page.click('#cfgCard summary');
+    await page.focus('input[name=mode]:checked');
+    await page.keyboard.press('ArrowLeft');
+    const mode = await page.evaluate(() => cfg.mode);
+    await page.evaluate(() => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['x'.repeat(900)], '落とした.txt'));
+      for (const type of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+      document.activeElement.blur();
+    });
+    const name = await text('#fileName');
+    await page.keyboard.press('Control+Enter');
+    await until(() => S.dtx);
+    const sending = await page.evaluate(() => !!S.dtx);
+    if (sending) await page.click('#sendBtn');
+    result(mode === 1 && name === '落とした.txt' && sending, 'キーボードとドロップで操作する', `モード ${mode}、${name}、Ctrl+Enter で送信 ${sending}`);
+  }
+  console.log(`ui: ${ok}/${n}`);
 }

@@ -7,6 +7,7 @@
 <style>
   /* ===== 配色・基本スタイル ===== */
   :root {
+    color-scheme: dark;
     --bg: #0d1117; --panel: #161b22; --panel2: #1c2330; --line: #2b3440;
     --text: #e6edf3; --muted: #8b98a5; --accent: #3fb6ff;
     --ok: #3fd09a; --warn: #ffb547; --err: #ff6b6b;
@@ -23,34 +24,54 @@
   /* 注意 */
   .notice { margin: 10px 24px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid #7a2c2c; background: #2a1212; font-size: 13px; }
 
-  /* 左: 操作 / 右: モニターとログ */
+  /* 左: 操作 / 右: ログとモニター。狭い画面では縦1列にし、ログを操作のすぐ下に置く */
   main { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 16px; padding: 16px 24px 24px; align-items: start; }
   .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) {
+    header { padding: 10px 16px 0; }
+    h1 { font-size: 18px; }
+    .notice { margin: 10px 12px 0; }
+    main { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 12px; }
+    .col { display: contents; }
+    #logCard { order: 1; } #cfgCard { order: 2; } #monCard { order: 3; } #helpCard { order: 4; }
+  }
 
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-  .card h2 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
-  .card h2 .hint { margin-left: auto; font-weight: normal; font-size: 12px; color: var(--muted); }
+  .card h2, .card summary, #monCard h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+  .card .hint { margin-left: auto; font-weight: normal; font-size: 12px; color: var(--muted); }
+  #monCard h3 { margin: 16px 0 6px; font-size: 13px; }
+  #rxBtn { margin-left: auto; }
+  @media (hover: none) { .kbd { display: none; } }   /* タッチ端末ではキー操作の案内を出さない */
+
+  /* 折りたたみ */
+  summary { cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: '▸'; color: var(--muted); }
+  details[open] > summary::before { content: '▾'; }
+  details:not([open]) > summary { margin: 0; }
 
   textarea {
     width: 100%; min-height: 96px; resize: vertical; padding: 8px 10px;
     background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: inherit;
+    font-size: 16px;   /* 16px 未満だと、iOS では触れたときに拡大される */
   }
   textarea:focus { outline: 2px solid #3fb6ff55; border-color: var(--accent); }
   textarea:disabled { opacity: .4; }
+  @media (max-width: 900px) { textarea { min-height: 72px; } }
   [hidden] { display: none !important; }
 
   /* ファイル(送信欄とログ) */
-  .row.file-row { margin-top: 8px; flex-wrap: nowrap; }
-  .file-row > button { padding: 4px 12px; font-size: 13px; white-space: nowrap; }
+  .send-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .send-row > button { white-space: nowrap; }
+  #sendBtn { margin-left: auto; min-width: 96px; }
   .file-chip { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 8px;
     background: #12324a; border: 1px solid var(--accent); border-radius: 8px; font-size: 13px; }
   .file-chip .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-  .file-chip button { padding: 0 8px; font-size: 13px; line-height: 20px; }
+  .file-chip button { padding: 0; width: 32px; height: 32px; }
   .ftag { font-size: 11px; font-weight: 700; color: var(--accent); }
   .fsize { font-size: 12px; font-weight: normal; color: var(--muted); white-space: nowrap; }
   .log-item .file { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
-  .log-item .file a { color: var(--accent); font-size: 13px; font-weight: 600; }
+  .log-item .file a { padding: 6px 14px; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); font-size: 13px; font-weight: 600; text-decoration: none; }
 
   button {
     font: inherit; font-weight: 600; cursor: pointer; border-radius: 8px; padding: 8px 16px;
@@ -60,9 +81,16 @@
   button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
   button.secondary { background: transparent; color: var(--text); border-color: var(--line); }
   button.danger { background: var(--err); border-color: var(--err); color: #1a0505; }
-  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .small { font-size: 12px; color: var(--muted); }
-  .over { color: var(--err); }
+  .ok { color: var(--ok); }
+  .ng { color: var(--err); }
+  .warn { color: var(--warn); }
+
+  /* 送る前は見積もり(#txInfo)、送信中と送信後は状態(#txState)を出す */
+  #txState, #txInfo { margin-top: 6px; min-height: 23px; }
+  #txState:empty, #txState:not(:empty) + #txInfo { display: none; }
+  #txState.ok, #txState.ng, #txInfo b { font-size: 14px; font-weight: 600; }
+  #txInfo b:not(.warn) { color: var(--text); }
 
   /* プログレスバー */
   .progress { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin-top: 10px; }
@@ -77,20 +105,19 @@
 
   /* 選択ボタン */
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .modes label { cursor: pointer; }
-  .modes input { display: none; }
+  .modes label { cursor: pointer; position: relative; }
+  .modes input { position: absolute; opacity: 0; }   /* キーボードでも選べるように、消さずに隠す */
+  .modes input:focus-visible + .seg { outline: 2px solid var(--accent); outline-offset: 2px; }
   .modes .seg { display: block; text-align: center; padding: 6px 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
   .modes .seg b { display: block; font-size: 13px; }
   .modes .seg span { font-size: 11px; color: var(--muted); }
   .modes input:checked + .seg { border-color: var(--accent); background: #12324a; }
   .modes.two { grid-template-columns: repeat(2, 1fr); }
   .modes.four { grid-template-columns: repeat(4, 1fr); }
-  .check.off { opacity: .45; }
 
   /* スライダー */
-  .slider { margin: 10px 0; }
-  .slider label { display: flex; justify-content: space-between; font-size: 13px; }
-  .slider label span:last-child { font-family: ui-monospace, monospace; color: var(--accent); }
+  .slider { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 10px 0; font-size: 13px; }
+  .slider output { min-width: 3em; text-align: right; font-family: ui-monospace, monospace; color: var(--accent); }
   input[type=range] { width: 100%; accent-color: var(--accent); }
   .check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 6px 0; }
   .check input { margin-top: 4px; accent-color: var(--accent); }
@@ -123,12 +150,25 @@
   .stat div:last-child { font: 600 14px ui-monospace, monospace; }
 
   /* ログ */
-  #log { list-style: none; margin: 0; padding: 0; max-height: 380px; overflow-y: auto; }
-  .log-item { display: grid; grid-template-columns: 64px 72px 1fr; gap: 8px; padding: 7px 4px; border-bottom: 1px solid var(--line); align-items: start; }
+  #log { list-style: none; margin: 0; padding: 0; height: 260px; overflow-y: auto; resize: vertical; }
+  #logCard h2 .hint { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  #clearLog { padding: 5px 12px; font-size: 12px; }
+  @media (min-width: 901px) { #logEmpty { position: absolute; } }   /* 最初の行が出ても、下の欄が動かないように */
+  #logCard:not(.detail) :is([data-sub], .meta) { display: none; }   /* 技術情報は「詳細」のときだけ出す */
+  .log-item { display: grid; grid-template-columns: 64px 72px 1fr auto; gap: 4px 8px; padding: 8px 4px; border-bottom: 1px solid var(--line); align-items: start; }
   .log-item .time { font: 12px ui-monospace, monospace; color: var(--muted); padding-top: 2px; }
-  .log-item .tag { font-size: 11px; font-weight: 700; text-align: center; border-radius: 4px; padding: 2px 0; }
-  .log-item .msg { word-break: break-all; white-space: pre-wrap; }
-  .log-item .meta { grid-column: 3; font-size: 11px; color: var(--muted); }
+  .log-item .tag { font-size: 11px; font-weight: 700; text-align: center; border-radius: 4px; padding: 2px 8px; }
+  .log-item .msg { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .log-item .act { grid-column: 4; grid-row: 1; padding: 5px 12px; font-size: 12px; }
+  .log-item .result, .log-item .meta { grid-column: 3 / -1; font-size: 12px; }
+  .log-item .meta { font-size: 11px; color: var(--muted); }
+  #logCard:not(.detail) .tx .msg:not(:has(.file)) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  @media (max-width: 900px) {
+    #log { height: auto; overflow: visible; resize: none; }
+    .log-item { grid-template-columns: auto auto 1fr; }
+    .log-item .act { grid-column: 3; justify-self: end; }
+    .log-item .msg, .log-item .result, .log-item .meta { grid-column: 1 / -1; }
+  }
   .log-item.tx  .tag { background: #133349; color: var(--accent); }
   .log-item.rx  .tag { background: #0f2f24; color: var(--ok); }
   .log-item.rx  .msg { font-size: 15px; font-weight: 600; }
@@ -155,71 +195,68 @@
   <h1>超音波通信</h1>
 </header>
 
-<div id="micNotice" class="notice" hidden>このアドレスではマイクを使えません。HTTPS か localhost で開くか、ファイルを直接開いてください。</div>
+<div id="micNotice" class="notice" role="alert" hidden></div>
 
 <main>
   <!-- 左カラム -->
   <div class="col">
-    <section class="card" id="txCard">
-      <h2>送信 <span class="hint">Ctrl+Enter でも送信</span></h2>
-      <textarea id="txText" placeholder="送信するテキスト">こんにちは、超音波通信のテストです。Hello, ultrasonic world!</textarea>
-      <div class="row file-row">
+    <section class="card">
+      <h2>受信 <span id="rxStatus" class="status">停止中</span><button id="rxBtn">受信開始</button></h2>
+      <div class="progress"><div id="rxBar"></div></div>
+    </section>
+
+    <section class="card">
+      <h2>送信 <span class="hint kbd">Ctrl+Enter でも送信</span></h2>
+      <textarea id="txText" aria-label="送信するテキスト" placeholder="例: こんにちは、超音波通信のテストです。"></textarea>
+      <div class="send-row">
         <button id="fileBtn" class="secondary">ファイルを選択</button>
         <input id="fileInput" type="file" hidden>
         <span id="fileChip" class="file-chip" hidden>
           <span id="fileName" class="fname"></span><span id="fileSize" class="fsize"></span>
-          <button id="fileClear" class="secondary" title="選択を解除">×</button>
+          <button id="fileClear" class="secondary" aria-label="選択を解除" title="選択を解除">×</button>
         </span>
-      </div>
-      <div class="row" style="justify-content: space-between; margin-top: 8px;">
-        <span id="txInfo" class="small mono"></span>
         <button id="sendBtn">送信</button>
       </div>
       <div class="progress"><div id="txBar"></div></div>
-      <div id="txState" class="small" style="margin-top: 4px;">待機中</div>
-      <div id="linkInfo" class="small mono" style="margin-top: 2px;"></div>
-    </section>
-
-    <section class="card">
-      <h2>受信 <span class="hint">シンボル長・モードは自動判別</span></h2>
-      <div class="row">
-        <button id="rxBtn">受信開始</button>
-        <span id="rxStatus" class="status">停止中</span>
+      <div id="txState" class="small"></div>
+      <div id="txInfo" class="small"></div>
+      <div class="slider">
+        <label for="vol">音量</label><input id="vol" type="range" min="0" max="100" step="1" value="50"><output id="volVal"></output>
       </div>
-      <div class="progress"><div id="rxBar"></div></div>
-      <div id="micInfo" class="small mono" style="margin-top: 6px;"></div>
     </section>
 
-    <section class="card">
-      <h2>設定</h2>
+    <details class="card" id="cfgCard">
+      <summary>設定 <span id="cfgNow" class="hint"></span></summary>
       <div class="small" style="margin-bottom: 4px;">通信方式</div>
-      <div class="modes two" id="links">
+      <div class="modes two" id="links" role="radiogroup" aria-label="通信方式">
         <label><input type="radio" name="link" value="1" checked><span class="seg"><b>双方向</b><span>受信確認と再送あり</span></span></label>
         <label><input type="radio" name="link" value="0"><span class="seg"><b>片方向</b><span>受信確認と再送なし</span></span></label>
       </div>
       <div class="small" style="margin: 8px 0 4px;">シンボル長</div>
-      <div class="modes two" id="profs"></div>
+      <div class="modes two" id="profs" role="radiogroup" aria-label="シンボル長"></div>
       <div class="small" style="margin: 8px 0 4px;">変調モード</div>
-      <div class="modes four" id="modes"></div>
+      <div class="modes four" id="modes" role="radiogroup" aria-label="変調モード"></div>
       <div class="slider">
-        <label for="vol"><span>音量</span><span id="volVal"></span></label>
-        <input id="vol" type="range" min="0" max="100" step="1" value="50">
-      </div>
-      <div class="slider">
-        <label for="thr"><span>同期しきい値</span><span id="thrVal"></span></label>
-        <input id="thr" type="range" min="0.20" max="0.90" step="0.01" value="0.45">
+        <label for="thr">同期しきい値</label><input id="thr" type="range" min="0.20" max="0.90" step="0.01" value="0.45"><output id="thrVal"></output>
       </div>
       <label class="check" id="selfRxRow"><input id="selfRx" type="checkbox" checked>
-        <span>自分の送信音も受信する(片方向のみ)<br><span class="small">1台で試すときは ON、2台で使うときは OFF</span></span></label>
+        <span>自分の送信音も受信する<br><span class="small">1台で試すときは ON、2台で使うときは OFF</span></span></label>
       <label class="check" id="digiLoopRow"><input id="digiLoop" type="checkbox">
-        <span>デジタルループバック(片方向のみ)<br><span class="small">スピーカーとマイクを通さずに受信する(動作確認用)</span></span></label>
-    </section>
+        <span>デジタルループバック<br><span class="small">スピーカーとマイクを通さずに受信する(動作確認用)</span></span></label>
+    </details>
   </div>
 
   <!-- 右カラム -->
   <div class="col">
-    <section class="card">
-      <h2>スペクトル <span class="hint">FFT / ウォーターフォール</span></h2>
+    <section class="card" id="logCard">
+      <h2>ログ <label class="hint"><input id="logDetail" type="checkbox">詳細</label><button id="clearLog" class="secondary">クリア</button></h2>
+      <div id="logEmpty" class="small">受信側で「受信開始」、送信側で「送信」を押します。</div>
+      <ul id="log" aria-live="polite"></ul>
+    </section>
+
+    <details class="card" id="monCard">
+      <summary>モニター</summary>
+      <h3>スペクトル <span class="hint">FFT / ウォーターフォール</span></h3>
       <canvas id="spec"></canvas>
       <div class="canvas-wrap">
         <canvas id="wf"></canvas>
@@ -236,10 +273,7 @@
           <div class="small" style="margin-top: 3px;">オレンジの線: 同期しきい値</div>
         </div>
       </div>
-    </section>
-
-    <section class="card">
-      <h2>受信品質 <span class="hint">コンスタレーション / サブキャリア別 SNR</span></h2>
+      <h3>受信品質 <span class="hint">コンスタレーション / サブキャリア別 SNR</span></h3>
       <div class="quality">
         <canvas id="constel"></canvas>
         <div>
@@ -247,21 +281,18 @@
           <div class="stats" id="stats"></div>
         </div>
       </div>
-    </section>
+      <div id="linkInfo" class="small mono" style="margin-top: 8px;"></div>
+    </details>
 
-    <section class="card">
-      <h2>ログ <button id="clearLog" class="secondary" style="margin-left: auto; padding: 3px 10px; font-size: 12px;">クリア</button></h2>
-      <ul id="log"></ul>
-    </section>
-
-    <section class="card help">
-      <h2>使い方</h2>
+    <details class="card help" id="helpCard">
+      <summary>使い方</summary>
       <ol>
         <li>受信側で「受信開始」を押し、マイクの使用を許可する。</li>
         <li>送信側でテキストを入力するかファイルを選び、「送信」を押す。</li>
       </ol>
       <p>届かないときは、音量を上げる、距離を縮める、変調モードを「堅牢」にする、同期しきい値を下げる。</p>
       <p>片方向は、1台での動作確認や、複数台への同時送信に使う。</p>
+      <p>シンボル長と変調モードは、送信側だけで選ぶ。</p>
       <h3>変調モード</h3>
       <table>
         <tr><th>モード</th><th>速度</th><th>目安の SNR</th><th>用途</th></tr>
@@ -273,9 +304,9 @@
       <h3>1台での動作確認</h3>
       <ol>
         <li>通信方式を「片方向」、「デジタルループバック」を ON にし、「受信開始」→「送信」。同じ文字を受信できれば、送受信の処理は正常。</li>
-        <li>「デジタルループバック」を OFF、「自分の送信音も受信する」を ON にして「送信」。サブキャリア別 SNR がおおむね 10 dB 以上なら良好。</li>
+        <li>「デジタルループバック」を OFF、「自分の送信音も受信する」を ON にして「送信」。「モニター」のサブキャリア別 SNR がおおむね 10 dB 以上なら良好。</li>
       </ol>
-    </section>
+    </details>
   </div>
 </main>
 
@@ -1567,16 +1598,17 @@ const DB_MIN = -140, DB_MAX = -10;       // スペクトル縦軸
 /* ---------- DOM ---------- */
 const $ = id => document.getElementById(id);
 const els = {
-  txCard: $('txCard'), txText: $('txText'), txInfo: $('txInfo'), sendBtn: $('sendBtn'), txBar: $('txBar'), txState: $('txState'), linkInfo: $('linkInfo'),
+  txText: $('txText'), txInfo: $('txInfo'), sendBtn: $('sendBtn'), txBar: $('txBar'), txState: $('txState'), linkInfo: $('linkInfo'),
   fileBtn: $('fileBtn'), fileInput: $('fileInput'), fileChip: $('fileChip'),
   fileName: $('fileName'), fileSize: $('fileSize'), fileClear: $('fileClear'),
-  rxBtn: $('rxBtn'), rxStatus: $('rxStatus'), rxBar: $('rxBar'), micInfo: $('micInfo'),
+  rxBtn: $('rxBtn'), rxStatus: $('rxStatus'), rxBar: $('rxBar'),
   links: $('links'), profs: $('profs'), modes: $('modes'), vol: $('vol'), volVal: $('volVal'), thr: $('thr'), thrVal: $('thrVal'),
   selfRx: $('selfRx'), digiLoop: $('digiLoop'), selfRxRow: $('selfRxRow'), digiLoopRow: $('digiLoopRow'),
   spec: $('spec'), wf: $('wf'), wfLabels: $('wfLabels'),
   lvlBar: $('lvlBar'), lvlVal: $('lvlVal'), rhoBar: $('rhoBar'), rhoVal: $('rhoVal'), rhoThr: $('rhoThr'),
   constel: $('constel'), scsnr: $('scsnr'), stats: $('stats'),
   log: $('log'), clearLog: $('clearLog'), micNotice: $('micNotice'),
+  logCard: $('logCard'), logDetail: $('logDetail'), logEmpty: $('logEmpty'), cfgCard: $('cfgCard'), cfgNow: $('cfgNow'), monCard: $('monCard'), helpCard: $('helpCard'),
 };
 
 /* ---------- 設定値 ---------- */
@@ -1591,7 +1623,7 @@ const S = {
   sending: null, txGuard: { from: -1, to: -1 }, dtx: null, linkPlayer: null, preparing: false,
   txFile: null,                                   // 送るファイル(null ならテキストを送る)
   txPrep: null, prepSrc: null, prepTok: 0, prepTimer: 0,   // 圧縮済みのメッセージ(ensurePrep)
-  spec: null, noiseFloor: 0, level: 0, rhoDisp: 0, quality: null, rxInfo: '', rxMsg: null,
+  spec: null, noiseFloor: 0, level: 0, rhoDisp: 0, quality: null, rxMsg: null,
 };
 
 /* ---------- 受信器と双方向リンク ---------- */
@@ -1619,6 +1651,10 @@ function ensureAudio() {
   if (!S.ready) S.ready = (async () => {
     const ctx = new AudioContext({ sampleRate: Modem.FS, latencyHint: 'interactive' });
     S.ctx = ctx;
+    ctx.onstatechange = () => {                     // 画面を消したときなど、ブラウザが止めることがある
+      if (!S.listening) return;
+      if (ctx.state === 'running') setRxStatus('待ち受け中', 'listen'); else setRxStatus('音声が止まっています', 'error');
+    };
     S.txOut = ctx.createGain(); S.txOut.gain.value = cfg.volume; S.txOut.connect(ctx.destination);
     S.rxIn = ctx.createGain();
     S.sink = ctx.createGain(); S.sink.gain.value = 0; S.sink.connect(ctx.destination);
@@ -1754,13 +1790,18 @@ function ensurePrep() {
       const p = await buildTx(src);
       if (tok === S.prepTok) S.txPrep = p;
     } catch (e) {                                   // 選んだファイルが消されたなど
-      if (tok === S.prepTok && src === S.txFile) { txReadError(src, e); setTxFile(null); }
+      if (tok === S.prepTok && src === S.txFile) txReadError(src, e);
     } finally {
       if (tok === S.prepTok) { S.prepSrc = null; updateSendUi(); }
     }
   }, typeof src === 'string' ? 250 : 0);
 }
-const txReadError = (f, e) => log('txerr', 'ファイルを読めませんでした', `${f.name}・${e.name || ''} ${e.message || e}`);
+/** ファイルを読めないときは、選択を解除して知らせる */
+function txReadError(f, e) {
+  setTxFile(null);
+  showTxResult('ファイルを読めませんでした', 'ng');
+  log('txerr', 'ファイルを読めませんでした', `${f.name}・${e.name || ''} ${e.message || e}`);
+}
 /** 送るバイト数の説明(ログ用) */
 const sizeText = p => (p.msg !== p.content ? `圧縮 ${p.content.length} → ${p.msg.length} バイト(${Math.round(p.msg.length / p.content.length * 100)}%)` : `${p.msg.length} バイト`);
 async function sendMessage() {
@@ -1772,9 +1813,10 @@ async function sendMessage() {
 async function startSend() {
   const src = txSource(), size = contentSize(src);
   if (size < 1 || size > contentMax()) return;
+  showTxResult('');
   let c = prepFor(src);
   if (!c) {                                         // 入力の直後で、まだ圧縮していない
-    try { c = S.txPrep = await buildTx(src); } catch (e) { txReadError(src, e); setTxFile(null); return; }
+    try { c = S.txPrep = await buildTx(src); } catch (e) { txReadError(src, e); return; }
   }
   const msg = c.msg;
   if (cfg.duplex) { await sendDuplex(c); return; }
@@ -1790,20 +1832,21 @@ async function startSend() {
     pktDur: (Modem.frameSamples(Modem.PKT_HDR + Modem.PKT_DATA, mi, cfg.prof) + Modem.PKT_GAP) / sr,
   };
   s.player = playFrames(pkts.map(p => ({ bytes: p, mode: mi, prof: cfg.prof, ver: Modem.VERSION })), f0, () => {
-    if (S.sending === s) { S.sending = null; updateSendUi(); }
+    if (S.sending === s) { S.sending = null; updateSendUi(); keepAwake(); showTxResult('送信しました', '', s.li); }
   });
-  updateSendUi();
+  updateSendUi(); keepAwake();
   const dur = total / sr;
-  log('tx', c.view(), `片方向・${prof.name}・${mode.name} / ${sizeText(c)} / ` +
+  s.li = log('tx', c.view(), `片方向・${prof.name}・${mode.name} / ${sizeText(c)} / ` +
     `${pkts.length} パケット(ID ${hex4(id)}) / ${dur.toFixed(2)} 秒・実効 ${Math.round(msg.length * 8 / dur)} bps`);
 }
 /** 双方向: 応答を聞くマイクを開いてから、Link に渡す */
 async function sendDuplex(c) {
   const { msg, view } = c;
   if (!S.listening) await startListening();
-  if (!S.listening) { log('txerr', '送信できません', '双方向ではマイクが必要です'); return; }
+  if (!S.listening) { showTxResult('マイクを使えないため、送信できません', 'ng'); return; }
   const id = link.send(msg, { mode: cfg.mode, prof: cfg.prof });
-  S.dtx = { id, view, size: sizeText(c), total: Math.ceil((msg.length + 4) / Modem.L2_DATA), acked: 0, state: '送信待ち', mode: null, t0: performance.now() };
+  S.dtx = { id, view, size: sizeText(c), len: msg.length, prof: cfg.prof,
+    total: Math.ceil((msg.length + 4) / Modem.L2_DATA), acked: 0, mode: null, turn: null, polls: 0, started: false, li: null };
   updateSendUi();
 }
 const ABORTED = '送信を中止した';
@@ -1826,8 +1869,19 @@ function abortSend() {
   const now = S.ctx.currentTime;
   S.txGuard.to = stopPlayer(s.player) + 24000;
   S.sending = null;
-  updateSendUi();
+  updateSendUi(); keepAwake();
+  showTxResult('送信を中止しました', '', s.li);
   log('info', '送信を中止しました', `${txPacketNo(s, now)}/${s.pkts.length} パケット目`);
+}
+/** 送信の結果を、送信欄とログの行 li に出す。hint は送信欄だけに付ける。次に入力するか送信するまで残す */
+function showTxResult(text, cls = '', li = null, hint = '') {
+  els.txState.textContent = text + hint;
+  els.txState.className = 'small ' + cls;
+  els.txBar.style.width = cls === 'ok' ? '100%' : '0';
+  if (!li) return;
+  const r = document.createElement('div');
+  r.className = 'result ' + cls; r.textContent = text;
+  li.append(r);
 }
 /** 時刻 t に再生中のパケット番号(1始まり) */
 const txPacketNo = (s, t) => clamp(Math.floor((t - s.start) / s.pktDur) + 1, 1, s.pkts.length);
@@ -1835,33 +1889,43 @@ const txPacketNo = (s, t) => clamp(Math.floor((t - s.start) / s.pktDur) + 1, 1, 
 /* ==========================================================================
  *  受信開始 / 停止
  * ========================================================================== */
+const MIC_OK = window.isSecureContext && !!navigator.mediaDevices;   // localhost 以外の HTTP などで開くと使えない
+/** マイクの問題を画面の上に出す。空文字で消す */
+function showMicNotice(text) { els.micNotice.textContent = text; els.micNotice.hidden = !text; }
+function micErrorText(e) {
+  if (!MIC_OK) return 'このアドレスではマイクを使えません。HTTPS か localhost で開くか、ファイルを直接開いてください。';
+  if (e.name === 'NotAllowedError') return 'マイクの使用が許可されていません。ブラウザの設定で許可してください。';
+  if (e.name === 'NotFoundError') return 'マイクが見つかりません。';
+  return `マイクを開けませんでした(${e.message || e.name})。`;
+}
 async function startListening() {
   els.rxBtn.disabled = true;
   try {
     const ctx = await ensureAudio();
     let stream = null;
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error(els.micNotice.textContent);
-      }
       // 高域が削られないよう、ブラウザの音声処理をすべて無効化する
       stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, sampleRate: { ideal: Modem.FS } },
         video: false,
       });
     } catch (e) {
-      if (!digiLoopOn()) { log('err', 'マイクを開けませんでした', `${e.name || ''} ${e.message || e}`); return; }
+      if (!digiLoopOn()) {
+        showMicNotice(micErrorText(e));
+        log('info', 'マイクを開けませんでした', `${e.name || ''} ${e.message || e}`);
+        return;
+      }
       log('info', 'マイクなしで受信を開始しました', `${e.name || ''} ${e.message || e}`);
     }
     if (stream) {
+      showMicNotice('');
       S.mic = stream;
+      stream.getAudioTracks()[0].onended = () => { stopListening(); showMicNotice('マイクが切断されました。'); };
       S.micSrc = ctx.createMediaStreamSource(stream);
       S.micSrc.connect(S.rxIn);
       const st = stream.getAudioTracks()[0].getSettings();
-      els.micInfo.textContent = `マイク: echoCancellation=${st.echoCancellation} / noiseSuppression=${st.noiseSuppression} / ` +
-        `autoGainControl=${st.autoGainControl} / ${st.sampleRate || '?'} Hz / 取込: ${S.capKind}`;
-    } else {
-      els.micInfo.textContent = `マイク: なし / 取込: ${S.capKind}`;
+      log('info', '受信を開始しました', `echoCancellation=${st.echoCancellation} / noiseSuppression=${st.noiseSuppression} / ` +
+        `autoGainControl=${st.autoGainControl} / ${st.sampleRate || '?'} Hz / 取込: ${S.capKind}`);
     }
     receiver.reset();
     receiver.threshold = cfg.thr;
@@ -1873,7 +1937,8 @@ async function startListening() {
     setCapture(true);
     setRxStatus('待ち受け中', 'listen');
     els.rxBtn.textContent = '受信停止';
-    els.rxBtn.classList.add('danger');
+    els.rxBtn.classList.add('secondary');
+    keepAwake();
   } finally {
     els.rxBtn.disabled = false;
   }
@@ -1891,8 +1956,22 @@ function stopListening() {
   setRxStatus('停止中', '');
   els.rxBar.style.width = '0';
   els.rxBtn.textContent = '受信開始';
-  els.rxBtn.classList.remove('danger');
+  els.rxBtn.classList.remove('secondary');
+  keepAwake();
 }
+/** 受信中と送信中は、画面が自動で消えないようにする(消えると音声が止まる端末がある)。使えない環境では何もしない */
+let wake = Promise.resolve(null);
+function keepAwake() {
+  wake = wake.then(w => {
+    const on = (S.listening || S.sending) && !document.hidden;
+    if (w && !w.released) { if (on) return w; w.release(); }
+    return on ? navigator.wakeLock.request('screen') : null;
+  }).catch(() => null);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && (S.listening || S.sending)) S.ctx.resume().catch(() => {});
+  keepAwake();                                     // 画面を離れると解除されるので、戻ったら取り直す
+});
 
 /* ==========================================================================
  *  受信イベント処理
@@ -1904,11 +1983,10 @@ function onRxEvent(ev) {
       S.rhoDisp = Math.max(S.rhoDisp, ev.value);
       break;
     case 'sync':
-      setRxStatus(`同期検出(${Modem.PROFILES[ev.prof].name})`, 'sync');
+      setRxStatus('信号を検出', 'sync');
       if (!S.rxMsg) els.rxBar.style.width = '0';    // メッセージの途中なら進捗を残す
       break;
     case 'header':
-      S.rxInfo = `${Modem.PROFILES[ev.prof].name}・${Modem.MODES[ev.mode].name}`;
       showRxProgress(0, ev.total);
       break;
     case 'progress':
@@ -1917,10 +1995,12 @@ function onRxEvent(ev) {
     case 'frame':
       showQuality(ev);
       if (!ev.ok) {
-        log('err', ev.reason, `${ev.ver === Modem.LINK_VER ? '双方向・' : ''}${S.rxMsg ? `パケット受信中(${S.rxMsg.got}/${S.rxMsg.total})・` : ''}${qualityText(ev)}`);
+        const dx = ev.ver === Modem.LINK_VER;       // 双方向なら自動で再送されるので、詳細に回す
+        log('err', ev.reason, `${dx ? '双方向・' : ''}${S.rxMsg ? `パケット受信中(${S.rxMsg.got}/${S.rxMsg.total})・` : ''}${qualityText(ev)}`, dx);
         flashRx('受信エラー', 'error');
       } else if (ev.l2 && ev.l2.type !== Modem.T_DATA) {
         flashRx(ev.l2.type === Modem.T_STATUS ? '受信確認を受信' : '確認要求を受信', 'data');
+        if (!S.rxMsg) els.rxBar.style.width = '0';  // メッセージの受信ではない
       }
       break;
     case 'packet': case 'message': case 'incomplete':
@@ -1928,7 +2008,8 @@ function onRxEvent(ev) {
       break;
     case 'error':
       showQuality(ev);
-      log('err', ev.reason, `${Modem.PROFILES[ev.prof].name} / SNR ${fmtSnr(ev.snr)} / 同期相関 ${ev.rho.toFixed(2)}`);
+      log('err', ev.reason, `${Modem.PROFILES[ev.prof].name} / SNR ${fmtSnr(ev.snr)} / 同期相関 ${ev.rho.toFixed(2)}`,
+        ev.ver < 0 && (link.busy || !!link.rx));    // ヘッダを読めないと方式が分からないので、双方向のやり取りの途中だけ詳細に回す
       flashRx('受信エラー', 'error');
       break;
   }
@@ -1938,7 +2019,7 @@ function onMessageEvent(ev) {
   switch (ev.type) {
     case 'packet':
       S.rxMsg = ev;
-      setRxStatus(`受信中 パケット ${ev.got}/${ev.total}`, 'data');
+      setRxStatus(`受信中 ${ev.got}/${ev.total}`, 'data');
       els.rxBar.style.width = (ev.got / ev.total * 100).toFixed(1) + '%';
       break;
     case 'message': {
@@ -1981,13 +2062,12 @@ function onLinkEvent(ev) {
       onMessageEvent(ev);
       break;
     case 'rxreset':
-      log('err', 'CRC-32不一致', `全パケットの再送を要求(ID ${hex4(ev.id)})`);
+      log('err', 'CRC-32不一致', `全パケットの再送を要求(ID ${hex4(ev.id)})`, true);
       break;
     case 'txstart':
       if (!mine) break;
       d.mode = ev.mode;
-      d.state = '送信開始';
-      log('tx', d.view(), `双方向・${Modem.PROFILES[ev.prof].name}・${ev.auto ? `自動(${MN(ev.mode)}から)` : MN(ev.mode)} / ` +
+      d.li = log('tx', d.view(), `双方向・${Modem.PROFILES[ev.prof].name}・${ev.auto ? `自動(${MN(ev.mode)}から)` : MN(ev.mode)} / ` +
         `${d.size} / ${ev.total} パケット(ID ${hex4(ev.id)})`);
       break;
     case 'turn': {                                  // 自分の番の送信
@@ -1998,15 +2078,15 @@ function onLinkEvent(ev) {
         setRxStatus('受信確認を送信中', 'sync');
       }
       if (mine) {
-        d.mode = ev.mode; d.turnEnd = ev.end;
-        d.state = ev.poll ? '確認要求を送信中' : `送信中(パケット ${seqList(ev.data)})`;
+        d.mode = ev.mode; d.started = true;
+        if (ev.poll) d.polls++;                     // 応答がない
+        else d.turn = { start: ev.start / Modem.FS, end: ev.end / Modem.FS, n: ev.data.length };
       }
       break;
     }
     case 'txstatus':                                // 相手からの受信確認
       if (!mine) break;
-      d.acked = ev.acked; d.snr = ev.snr; d.mode = ev.next; d.turnEnd = null;
-      d.state = '受信確認を受信';
+      d.acked = ev.acked; d.mode = ev.next; d.turn = null; d.polls = 0;
       if (ev.missing.length || ev.reset || ev.mode !== ev.next) {
         log('info', ev.reset ? '全パケットの再送要求を受信(CRC-32不一致)'
           : ev.missing.length ? `再送要求を受信(${seqList(ev.missing)} 番目)` : 'モードを変更',
@@ -2015,17 +2095,20 @@ function onLinkEvent(ev) {
       }
       break;
     case 'delivered':
-      if (mine) S.dtx = null;
       log('ack', '相手が受信しました', `${ev.modes.map(MN).join('・')} / ${ev.len} バイト / ${ev.total} パケット(ID ${hex4(ev.id)}) / ` +
         `${ev.dur.toFixed(2)} 秒・実効 ${Math.round(ev.len * 8 / Math.max(ev.dur, 1e-3))} bps / ` +
         `送信 ${ev.rounds} 回・再送 ${ev.retrans} パケット / 相手側の実効SNR ${fmtSnr(ev.snr)}`);
+      if (mine) { S.dtx = null; showTxResult(`届きました(${fmtDur(ev.dur)})`, 'ok', d.li); }
       updateSendUi();
       break;
     case 'txfail':
-      if (mine) S.dtx = null;
+      if (mine) {
+        S.dtx = null;
+        if (ev.reason === ABORTED) showTxResult('送信を中止しました', '', d.li);
+        else showTxResult('届きませんでした', 'ng', d.li, /応答/.test(ev.reason) ? '。相手の「受信開始」と音量を確かめてください' : `(${ev.reason})`);
+      }
       if (ev.reason === ABORTED) log('info', '送信を中止しました', `確認済み ${ev.acked}/${ev.total} パケット(ID ${hex4(ev.id)})`);
-      else log('txerr', ev.reason, `確認済み ${ev.acked}/${ev.total} パケット(ID ${hex4(ev.id)}) / 送信 ${ev.rounds} 回` +
-        (/応答/.test(ev.reason) ? ' / 相手が双方向で「受信開始」しているか確認してください' : ''));
+      else log('txerr', ev.reason, `確認済み ${ev.acked}/${ev.total} パケット(ID ${hex4(ev.id)}) / 送信 ${ev.rounds} 回`, true);
       updateSendUi();
       break;
   }
@@ -2041,7 +2124,7 @@ async function showMessage(ev, meta) {
   const c = Modem.decodeContent(u.content);
   const info = `${u.packed ? `圧縮を展開 ${u.packed} → ${u.content.length} バイト / ` : ''}${meta}`;
   if (c.kind === 'text') {
-    log('rx', c.text, info);
+    log('rx', c.text, info).append(copyButton(c.text));
     flashRx('受信完了', 'data');
   } else if (c.kind === 'file') {
     receiveFile(c, info);
@@ -2051,10 +2134,19 @@ async function showMessage(ev, meta) {
     flashRx('受信エラー', 'error');
   }
 }
+function copyButton(text) {
+  const b = document.createElement('button');
+  b.className = 'secondary act'; b.textContent = 'コピー';
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text); b.textContent = 'コピーしました'; } catch (e) { b.textContent = 'コピーできません'; }
+    setTimeout(() => { b.textContent = 'コピー'; }, 1500);
+  });
+  return b;
+}
 /** 受信中の表示。バーはメッセージ全体の進捗 */
 function showRxProgress(done, total) {
   const m = S.rxMsg;
-  setRxStatus(`受信中${m ? ` パケット ${m.got}/${m.total}` : ''}(${S.rxInfo})`, 'data');
+  setRxStatus(`受信中${m ? ` ${m.got}/${m.total}` : ''}`, 'data');
   els.rxBar.style.width = ((m ? (m.got + done / total) / m.total : done / total) * 100).toFixed(1) + '%';
 }
 const hex4 = n => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
@@ -2074,7 +2166,7 @@ function messageText(ev) {
 function flashRx(text, cls) {
   setRxStatus(text, cls);
   clearTimeout(flashRx.t);
-  flashRx.t = setTimeout(() => { if (S.listening && receiver.state === 'search') setRxStatus('待ち受け中', 'listen'); }, 1500);
+  flashRx.t = setTimeout(() => { if (S.listening && receiver.state === 'search') { setRxStatus('待ち受け中', 'listen'); if (!S.rxMsg) els.rxBar.style.width = '0'; } }, 1500);
 }
 function setRxStatus(text, cls) {
   els.rxStatus.textContent = text;
@@ -2089,12 +2181,13 @@ function setTxFile(file) {
   S.txFile = file || null;
   if (!S.txFile) els.fileInput.value = '';        // 同じファイルを選び直せるように
   els.fileChip.hidden = !S.txFile;
-  els.txText.disabled = !!S.txFile;
+  els.fileBtn.hidden = els.txText.disabled = !!S.txFile;
   if (S.txFile) {
     els.fileName.textContent = S.txFile.name;
     els.fileSize.textContent = fmtSize(S.txFile.size);
     els.fileChip.title = S.txFile.name;
   }
+  showTxResult('');
   updateSendUi();
 }
 function receiveFile(c, meta) {
@@ -2114,6 +2207,7 @@ function fileView(name, size, url) {
   if (url) {
     const a = document.createElement('a');
     a.className = 'dl'; a.href = url; a.download = name; a.textContent = 'ダウンロード';
+    a.addEventListener('click', () => a.classList.add('saved'));
     box.append(a);
   }
   return box;
@@ -2126,8 +2220,8 @@ function fmtSize(n) {
 /* ==========================================================================
  *  ログ
  * ========================================================================== */
-/** msg: 文字列か要素 */
-function log(kind, msg, meta) {
+/** msg: 文字列か要素。sub: 「詳細」のときだけ出す */
+function log(kind, msg, meta, sub = kind === 'info' || kind === 'ack') {
   const tags = { tx: '送信', rx: '受信', err: 'エラー', info: '情報', ack: '送達確認', txerr: '送信エラー' };
   const li = document.createElement('li');
   li.className = 'log-item ' + kind;
@@ -2148,9 +2242,16 @@ function log(kind, msg, meta) {
     md.textContent = meta;
     li.append(md);
   }
+  if (sub) li.dataset.sub = ''; else els.logEmpty.hidden = true;
   els.log.prepend(li);
-  while (els.log.children.length > 200) dropLogItem(els.log.lastChild);
+  while (els.log.children.length > 200) {          // 受信した文とファイルを残すため、技術情報から消す
+    const subs = els.log.querySelectorAll('[data-sub]');
+    dropLogItem(subs.length ? subs[subs.length - 1] : els.log.lastChild);
+  }
+  return li;
 }
+/** まだ保存していない受信ファイルがあるか */
+const unsaved = () => !!els.log.querySelector('a.dl:not(.saved)');
 /** ログの行を消し、受信したファイルの URL を解放する */
 function dropLogItem(li) {
   for (const a of li.querySelectorAll('a[href^="blob:"]')) URL.revokeObjectURL(a.href);
@@ -2207,7 +2308,7 @@ function drawSpectrum() {
   g.textAlign = 'center';
   for (let f = VIEW_BAND[0]; f <= VIEW_BAND[1]; f += 500) {
     g.strokeStyle = '#1b232d'; g.beginPath(); g.moveTo(x(f), TP); g.lineTo(x(f), TP + ph); g.stroke();
-    g.fillStyle = '#5d6b78'; g.fillText((f / 1000).toFixed(1) + 'k', x(f), H - 6);
+    g.fillStyle = '#5d6b78'; g.fillText((f / 1000).toFixed(1) + 'k', Math.min(x(f), W - 14), H - 6);
   }
   if (!S.listening || !S.spec) {
     g.fillStyle = '#5d6b78'; g.font = '13px system-ui, sans-serif';
@@ -2273,6 +2374,7 @@ function drawMeters() {
 /** 受信品質の表示 */
 function showQuality(ev) { S.quality = ev; drawQuality(); }
 function drawQuality() {
+  if (!els.monCard.open) return;
   const q = S.quality;
   // コンスタレーション
   {
@@ -2347,48 +2449,46 @@ function updateSendUi() {
   const ok = raw >= 1 && raw <= max;
   ensurePrep();
   const p = prepFor(src), bytes = p ? p.msg.length : raw;          // 圧縮が終わるまでは圧縮前の大きさで見積もる
-  let text = `${raw} バイト`;
-  if (ok && !p) text += '(圧縮中…)';
-  else if (ok && p.msg !== p.content) text += ` → 圧縮 ${bytes} バイト(${Math.round(bytes / raw * 100)}%)`;
-  if (ok && cfg.duplex) {
-    const m = cfg.mode === 'auto' ? link.initialMode(cfg.prof) : cfg.mode, dur = Modem.linkSamples(bytes, m, cfg.prof) / Modem.FS;
-    text += `・${Math.ceil((bytes + 4) / Modem.L2_DATA)} パケット・約 ${fmtDur(dur)}(${Modem.MODES[m].name})`;
-  } else if (ok) {
-    const m = oneWayMode(), dur = Modem.messageSamples(bytes, m, cfg.prof) / Modem.FS;
-    text += `・${Modem.messagePackets(bytes)} パケット・${fmtDur(dur)}(${Modem.MODES[m].name})`;
+  els.txInfo.textContent = raw > max ? `${raw} バイト(上限 ${max} バイトを超えています)` : '';
+  els.txInfo.classList.toggle('ng', raw > max);
+  if (ok) {
+    const m = !cfg.duplex ? oneWayMode() : cfg.mode === 'auto' ? link.initialMode(cfg.prof) : cfg.mode;
+    const dur = (cfg.duplex ? Modem.linkSamples : Modem.messageSamples)(bytes, m, cfg.prof) / Modem.FS;
+    const n = cfg.duplex ? Math.ceil((bytes + 4) / Modem.L2_DATA) : Modem.messagePackets(bytes);
+    const zip = !p ? '(圧縮中…)' : p.msg !== p.content ? ` → 圧縮 ${bytes} バイト(${Math.round(bytes / raw * 100)}%)` : '';
+    const time = document.createElement('b');
+    time.textContent = `約 ${fmtDur(dur)}`;
+    if (dur >= 60) time.className = 'warn';         // 長くかかるときは目立たせる
+    els.txInfo.append(time, `・${raw} バイト${zip}・${n} パケット(${Modem.MODES[m].name})`);
   }
-  if (raw > max) text += `(上限 ${max} バイトを超えています)`;
-  els.txInfo.innerHTML = '';
-  const span = document.createElement('span');
-  span.textContent = text;
-  if (raw > max) span.className = 'over';
-  els.txInfo.append(span);
   if (S.sending || S.dtx) {
     els.sendBtn.textContent = '送信中止'; els.sendBtn.classList.add('danger'); els.sendBtn.disabled = false;
   } else {
     els.sendBtn.textContent = '送信'; els.sendBtn.classList.remove('danger'); els.sendBtn.disabled = !ok;
-    els.txBar.style.width = '0'; els.txState.textContent = '待機中';
   }
 }
 function drawTxProgress() {
-  const d = S.dtx;
-  if (d) {                                          // 双方向: 確認済みのパケットの割合
-    els.txBar.style.width = (d.acked / d.total * 100).toFixed(1) + '%';
-    const waiting = d.turnEnd && S.ctx && S.ctx.currentTime * S.ctx.sampleRate > d.turnEnd;
-    els.txState.textContent = `${waiting ? '応答待ち' : d.state}・確認済み ${d.acked}/${d.total} パケット` +
-      `${d.mode !== null ? `・${Modem.MODES[d.mode].name}` : ''}・経過 ${fmtDur((performance.now() - d.t0) / 1000)}`;
+  const d = S.dtx, s = S.sending;
+  if (!d && !s) return;
+  const now = S.ctx.currentTime;
+  if (d) {                                          // 双方向: 確認済みのパケットに、今の番で鳴らした分を足す
+    const t = d.turn, sec = t ? now - t.start : 0, played = t ? t.n * clamp(sec / (t.end - t.start), 0, 1) : 0;
+    els.txBar.style.width = ((d.acked + played) / d.total * 100).toFixed(1) + '%';
+    els.txState.classList.toggle('warn', d.polls > 0);
+    if (d.polls) els.txState.textContent = `応答がありません。確認中(${d.polls}/${Modem.LK.MAX_SILENT} 回目)`;
+    else if (!d.started) els.txState.textContent = '送信待ち';
+    else {
+      const rest = Modem.linkSamples(Math.min(d.len, (d.total - d.acked) * Modem.L2_DATA - 4), d.mode, d.prof) / Modem.FS - sec;
+      els.txState.textContent = `送信中・残り約 ${fmtDur(rest)}${d.total > 1 ? `・確認済み ${d.acked}/${d.total} パケット` : ''}`;
+    }
     return;
   }
-  const s = S.sending;
-  if (!s) return;
-  const now = S.ctx.currentTime, p = clamp((now - s.start) / (s.end - s.start), 0, 1);
-  els.txBar.style.width = (p * 100).toFixed(1) + '%';
-  els.txState.textContent = `送信中… ${(p * 100).toFixed(0)}%(パケット ${txPacketNo(s, now)}/${s.pkts.length}・残り ${fmtDur(Math.max(0, s.end - now))})`;
+  els.txBar.style.width = (clamp((now - s.start) / (s.end - s.start), 0, 1) * 100).toFixed(1) + '%';
+  els.txState.textContent = `送信中・残り約 ${fmtDur(s.end - now)}${s.pkts.length > 1 ? `・パケット ${txPacketNo(s, now)}/${s.pkts.length}` : ''}`;
 }
 function fmtDur(sec) {
-  if (sec < 60) return `${sec.toFixed(2)} 秒`;
-  const m = Math.floor(sec / 60), r = Math.floor(sec - m * 60);
-  return m >= 60 ? `${Math.floor(m / 60)} 時間 ${m % 60} 分` : `${m} 分 ${r} 秒`;
+  const t = Math.max(1, Math.round(sec)), m = Math.floor(t / 60);
+  return t < 60 ? `${t} 秒` : m < 60 ? `${m} 分 ${t % 60} 秒` : `${Math.floor(m / 60)} 時間 ${m % 60} 分`;
 }
 
 /** 双方向の実効SNR */
@@ -2402,10 +2502,7 @@ function drawLinkInfo() {
 }
 let infoTick = 0;
 function renderLoop() {
-  updateLevel();
-  drawSpectrum();
-  drawWaterfall();
-  drawMeters();
+  if (els.monCard.open) { updateLevel(); drawSpectrum(); drawWaterfall(); drawMeters(); }
   drawTxProgress();
   if (++infoTick % 15 === 0) { drawLinkInfo(); if (cfg.duplex && cfg.mode === 'auto' && !S.dtx) updateSendUi(); }
   requestAnimationFrame(renderLoop);
@@ -2417,7 +2514,7 @@ function renderLoop() {
 Modem.PROFILES.forEach((P, i) => {                  // シンボル長選択ボタン
   const lb = document.createElement('label');
   lb.innerHTML = `<input type="radio" name="prof" value="${i}"${i === cfg.prof ? ' checked' : ''}>` +
-    `<span class="seg"><b>${P.name}</b><span>${(P.NS / Modem.FS * 1000).toFixed(1)} ms<br>${P.desc}</span></span>`;
+    `<span class="seg"><b>${P.name}</b><span>${P.desc}</span></span>`;
   els.profs.append(lb);
 });
 [{ v: 'auto', name: '自動', sub: 'SNR で選択' },
@@ -2439,9 +2536,9 @@ function syncSettings() {
   receiver.threshold = cfg.thr;
   link.respond = cfg.duplex;                       // 片方向では応答しない
   if (!cfg.duplex && S.dtx) abortSend();
-  for (const [row, el] of [[els.selfRxRow, els.selfRx], [els.digiLoopRow, els.digiLoop]]) {
-    row.classList.toggle('off', cfg.duplex); el.disabled = cfg.duplex;
-  }
+  els.selfRxRow.hidden = els.digiLoopRow.hidden = cfg.duplex;      // 片方向だけの設定
+  els.logCard.classList.toggle('detail', els.logDetail.checked);
+  els.cfgNow.textContent = `${cfg.duplex ? '双方向' : '片方向'}・${Modem.PROFILES[cfg.prof].name}・${cfg.mode === 'auto' ? '自動' : Modem.MODES[cfg.mode].name}`;
   els.volVal.textContent = `${els.vol.value} %`;
   els.thrVal.textContent = cfg.thr.toFixed(2);
   if (S.txOut) S.txOut.gain.setTargetAtTime(cfg.volume, S.ctx.currentTime, 0.02);
@@ -2449,19 +2546,32 @@ function syncSettings() {
   updateSendUi();
 }
 els.sendBtn.addEventListener('click', sendMessage);
-els.txText.addEventListener('input', updateSendUi);
-// ファイルを選ぶとテキスト欄が無効になるので、送信カード全体で受ける
-els.txCard.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendMessage(); } });
+els.txText.addEventListener('input', () => { if (!S.sending && !S.dtx) showTxResult(''); updateSendUi(); });
+// ファイルを選ぶとテキスト欄が無効になるので、ページ全体で受ける
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendMessage(); } });
 els.fileBtn.addEventListener('click', () => els.fileInput.click());
 els.fileInput.addEventListener('change', () => setTxFile(els.fileInput.files[0]));
 els.fileClear.addEventListener('click', () => setTxFile(null));
 els.rxBtn.addEventListener('click', () => (S.listening ? stopListening() : startListening()));
-els.clearLog.addEventListener('click', () => { [...els.log.children].forEach(dropLogItem); });
-[els.vol, els.thr, els.selfRx, els.digiLoop, els.links, els.profs, els.modes].forEach(el => el.addEventListener('input', syncSettings));
+els.clearLog.addEventListener('click', () => {
+  if (unsaved() && !confirm('保存していないファイルも消えます。消しますか?')) return;
+  [...els.log.children].forEach(dropLogItem);
+  els.logEmpty.hidden = false;
+});
+// ファイルは、ページのどこに落としても受け取る
+for (const t of ['dragover', 'drop']) window.addEventListener(t, e => {
+  if (!e.dataTransfer.types.includes('Files')) return;
+  e.preventDefault();
+  if (t === 'drop' && e.dataTransfer.files[0]) setTxFile(e.dataTransfer.files[0]);
+});
+window.addEventListener('beforeunload', e => { if (S.sending || S.dtx || S.rxMsg || unsaved()) e.preventDefault(); });
+// 狭い画面では、設定・モニター・使い方をたたむ
+els.cfgCard.open = els.monCard.open = els.helpCard.open = matchMedia('(min-width: 901px)').matches;
+els.monCard.addEventListener('toggle', drawQuality);
+[els.vol, els.thr, els.logDetail, els.selfRx, els.digiLoop, els.links, els.profs, els.modes].forEach(el => el.addEventListener('input', syncSettings));
 window.addEventListener('resize', drawQuality);
 
-// localhost 以外の HTTP などで開くと、マイクを使えない
-els.micNotice.hidden = window.isSecureContext && !!navigator.mediaDevices;
+if (!MIC_OK) showMicNotice(micErrorText());
 // ウォーターフォールの周波数ラベル
 [18000, 18500, 19000, 19500, 20000].forEach(f => {
   const s = document.createElement('span');
@@ -2471,7 +2581,6 @@ els.micNotice.hidden = window.isSecureContext && !!navigator.mediaDevices;
 });
 syncSettings();
 drawQuality();
-log('info', '準備完了');
 requestAnimationFrame(renderLoop);
 </script>
 </body>
